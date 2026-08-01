@@ -13,3 +13,4 @@ venv/
 !.env.example
 *.log
 .DS_Store
+python-backend-roadmap-2026.md
