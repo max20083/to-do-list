@@ -1,0 +1,15 @@
+db.json
+alert_watcher.pid
+__pycache__/
+*.pyc
+.mypy_cache/
+native/todo-stt/target/
+native/bin/
+*.pt
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

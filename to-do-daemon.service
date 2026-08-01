@@ -1,0 +1,25 @@
+[Unit]
+Description=to-do list daemon (alerts + F8 voice)
+After=default.target
+
+[Service]
+Type=simple
+# install_daemon_linux.sh rewrites WorkingDirectory/ExecStart for your clone.
+# Example placeholders:
+WorkingDirectory=%h/to-do-list
+ExecStart=/usr/bin/python3 "%h/to-do-list/alert_watcher.py"
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+Environment=WHISPER_MODEL=tiny
+Environment=WHISPER_UNLOAD=1
+Environment=WHISPER_TORCH=0
+Environment=VOICE_STT=auto
+Environment=TORCH_NUM_THREADS=2
+Environment=OMP_NUM_THREADS=2
+Environment=MKL_NUM_THREADS=2
+Environment=XDG_RUNTIME_DIR=%t
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+
+[Install]
+WantedBy=default.target

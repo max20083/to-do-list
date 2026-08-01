@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# CLI launcher: open to-do TUI from any directory.
+# Install: bash install_cli.sh   →  ~/.local/bin/todo
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+ROOT="${TODO_ROOT:-$SCRIPT_DIR}"
+
+if [[ ! -f "$ROOT/main.py" ]]; then
+  echo "todo: project root not found (main.py missing)." >&2
+  echo "Set TODO_ROOT or re-run: bash install_cli.sh" >&2
+  exit 1
+fi
+
+export PYTHONUNBUFFERED="${PYTHONUNBUFFERED:-1}"
+cd "$ROOT"
+
+case "${1:-}" in
+  ""|tui|ui|open)
+    exec python3 "$ROOT/main.py"
+    ;;
+  daemon|watch)
+    exec bash "$ROOT/restart_daemon.sh"
+    ;;
+  stop)
+    if [[ -f "$ROOT/alert_watcher.pid" ]]; then
+      kill "$(cat "$ROOT/alert_watcher.pid")" 2>/dev/null || true
+      rm -f "$ROOT/alert_watcher.pid"
+      echo "daemon stopped"
+    else
+      pkill -f "$ROOT/alert_watcher.py" 2>/dev/null || echo "daemon not running"
+    fi
+    ;;
+  status)
+    if pgrep -f "$ROOT/alert_watcher.py" >/dev/null; then
+      pgrep -af "$ROOT/alert_watcher.py"
+    else
+      echo "daemon: not running"
+      exit 1
+    fi
+    ;;
+  -h|--help|help)
+    cat <<EOF
+todo — to-do list (MIT)
+
+  todo              open TUI
+  todo tui          same
+  todo daemon       restart background daemon (F8 / alerts)
+  todo stop         stop daemon
+  todo status       daemon status
+EOF
+    ;;
+  *)
+    echo "unknown command: $1 (todo --help)" >&2
+    exit 2
+    ;;
+esac
