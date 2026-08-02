@@ -69,6 +69,12 @@ def parse_alert_input(text: str, now: datetime | None = None) -> datetime | None
         return None
 
     now = now or datetime.now()
+
+    # строгий цифровой формат до сноса точек
+    strict = _parse_strict_dotted_datetime(raw, now)
+    if strict is not None:
+        return strict
+
     raw = _normalize_time_text(raw)
 
     # относительные «через N …»
@@ -98,6 +104,45 @@ def parse_alert_input(text: str, now: datetime | None = None) -> datetime | None
     if day_offset == 0 and "сегодня" not in raw and dt <= now:
         dt += timedelta(days=1)
     return dt
+
+
+def _parse_strict_dotted_datetime(text: str, now: datetime) -> datetime | None:
+    """ДД.ММ.ГГГГ ЧЧ:ММ / ДД.ММ.ГГГГ / ДД.ММ ЧЧ:ММ / ЧЧ:ММ."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    m = re.match(
+        r"^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2})[:\.](\d{2})$",
+        t,
+    )
+    if m:
+        try:
+            d, mo, y, h, mi = map(int, m.groups())
+            return datetime(y, mo, d, h, mi, 0)
+        except ValueError:
+            return None
+    m = re.match(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$", t)
+    if m:
+        try:
+            d, mo, y = map(int, m.groups())
+            return datetime(y, mo, d, 12, 0, 0)
+        except ValueError:
+            return None
+    m = re.match(r"^(\d{1,2})\.(\d{1,2})\s+(\d{1,2})[:\.](\d{2})$", t)
+    if m:
+        try:
+            d, mo, h, mi = map(int, m.groups())
+            return datetime(now.year, mo, d, h, mi, 0)
+        except ValueError:
+            return None
+    m = re.match(r"^(\d{1,2})[:\.](\d{2})$", t)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2))
+        if not (0 <= h <= 23 and 0 <= mi <= 59):
+            return None
+        dt = now.replace(hour=h, minute=mi, second=0, microsecond=0)
+        if dt <= now:
+            dt += timedelta(days=1)
+        return dt
+    return None
 
 
 def _normalize_time_text(text: str) -> str:
@@ -141,6 +186,33 @@ def _normalize_time_text(text: str) -> str:
     # падежи порядковых дней → средний род («первую» → «первое»)
     t = _normalize_day_ordinal_words(t)
 
+    # мусор ASR: «сегодня вот 1350»
+    t = re.sub(
+        r"\b(вот|ну|там|типа|значит|как[- ]бы|ээ+|эм+|это|блин)\b",
+        " ",
+        t,
+    )
+
+    # сохранить ДД.ММ.ГГГГ до сноса точек
+    t = re.sub(
+        r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b",
+        r"DATE_\1_\2_\3",
+        t,
+    )
+
+    # «1350» / «930» → «13 50» / «9 30»
+    def _compact_clock(m: re.Match[str]) -> str:
+        digits = m.group(1)
+        if len(digits) == 3:
+            h, mi = int(digits[0]), int(digits[1:])
+        else:
+            h, mi = int(digits[:2]), int(digits[2:])
+        if 0 <= h <= 23 and 0 <= mi <= 59:
+            return f"{h} {mi:02d}"
+        return digits
+
+    t = re.sub(r"\b(\d{3,4})\b", _compact_clock, t)
+
     # «19.00» / «19:00» / «19-00»
     t = re.sub(r"\b(\d{1,2})[.:\-](\d{2})\b", r"\1 \2", t)
     # «1-е» / «1го» / «1-го» сентября
@@ -148,6 +220,11 @@ def _normalize_time_text(text: str) -> str:
     t = t.replace(",", " ")
     # оставшиеся точки (не часть времени) — пробел
     t = t.replace(".", " ").replace(":", " ")
+    t = re.sub(
+        r"\bDATE_(\d{1,2})_(\d{1,2})_(\d{4})\b",
+        r"\1 \2 \3",
+        t,
+    )
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"\bпожалуйста\b", "", t)
     t = re.sub(r"\bпримерно\b", "", t)

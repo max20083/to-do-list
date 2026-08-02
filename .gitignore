@@ -4,8 +4,8 @@ __pycache__/
 *.pyc
 .mypy_cache/
 native/todo-stt/target/
-native/bin/
-*.pt
+native/todo-gui/target/
+native/bin/*.pt
 .venv/
 venv/
 .env

@@ -1,103 +1,81 @@
 # to-do list
 
-TUI to-do app with timed alerts and **hold-F8 voice commands**.
+Minimal **Rust GUI** to-do app with timed alerts and **hold-F8 voice**.
 
 License: [MIT](LICENSE)
 
 ## Features
 
-- Full-screen Rich TUI (menu 1–7)
+- Compact desktop GUI (egui) — open / close / add tasks
 - Timed alerts (`alert_at` in local `db.json`)
-- Background daemon (alerts work with TUI closed)
+- Background Python daemon (alerts + F8 voice, TUI removed)
 - Voice: hold **F8** → add / close / close all
-- Platforms: **Arch Linux** (Hyprland/Wayland) and **Windows 11**
+- Platforms: **Arch Linux** (Hyprland/Wayland) and **Windows 11** (daemon + voice; GUI is Linux-first)
 
 Local task data (`db.json`) is **not** committed.
 
-## Quick start
-
-### Arch Linux
+## Quick start (Arch)
 
 ```bash
-sudo pacman -S --needed python python-rich python-evdev python-pynput \
+sudo pacman -S --needed rust python python-evdev python-pynput \
   python-sounddevice libnotify ffmpeg whisper-cpp
 
 git clone https://github.com/max20083/to-do-list.git
 cd to-do-list
 
-# F8 via evdev on Wayland
-sudo usermod -aG input "$USER"   # then log out/in
+sudo usermod -aG input "$USER"   # Wayland F8 via evdev — then re-login
 
-bash setup_whisper_cpp_arch.sh   # ggml-tiny + optional Rust helper
-bash install_daemon_linux.sh     # Hyprland exec-once + F8 binds
-bash install_cli.sh              # `todo` command from any directory
+bash setup_whisper_cpp_arch.sh   # ggml-tiny STT (optional but recommended)
+bash install_daemon_linux.sh     # Hyprland autostart + F8 binds
+bash install_cli.sh              # builds GUI + installs `todo`
 
-todo                             # open TUI
+todo                             # open GUI
 ```
 
-### Windows 11
+## Windows 11
+
+GUI is built for Linux first. On Windows you can still run the Python daemon/voice:
 
 ```powershell
-# Python 3.11+ (Add to PATH), then:
 winget install Gyan.FFmpeg
-
 cd path\to\to-do-list
 Set-ExecutionPolicy -Scope Process Bypass
 .\install_watcher_windows.ps1
-python main.py
 ```
 
-## Voice commands
+## Voice
 
 | Phrase | Action |
 |--------|--------|
-| `поставь задачу … на …` | add task + alert |
-| `закрой задачу …` | close one task |
-| `закрой все задачи` | close all open tasks |
-
-Fake mic (tests):
-
-```bash
-VOICE_FAKE_TEXT='поставь задачу тест на через 2 минуты' python3 main.py
-```
-
-## Memory (Arch)
-
-Idle daemon is typically **~60–70 MiB**. Speech uses **whisper.cpp** in a short-lived process (not PyTorch in the daemon). Set `WHISPER_TORCH=1` only if you want the old Python Whisper backend.
+| `поставь задачу … на …` | add + alert |
+| `закрой задачу …` | close one |
+| `закрой все задачи` | close all open |
 
 ## CLI
 
 ```bash
-todo              # TUI
+todo              # GUI
 todo daemon       # restart daemon
 todo stop
 todo status
+todo build        # rebuild GUI
 ```
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| `main.py` | TUI |
-| `alerts.py` | time parsing, db, toasts |
-| `voice.py` | record + STT + commands |
-| `alert_watcher.py` | daemon |
-| `native/todo-stt/` | Rust wrapper around `whisper-cli` |
-| `setup_whisper_cpp_arch.sh` | Arch STT setup |
-| `install_daemon_linux.sh` | Linux autostart |
-| `install_watcher_windows.ps1` | Windows startup |
-| `install_cli.sh` | install `todo` into `~/.local/bin` |
+| `native/todo-gui/` | Rust GUI |
+| `alert_watcher.py` | daemon: alerts + F8 |
+| `alerts.py` / `voice.py` | time parse + STT |
+| `main.py` | launches GUI (compat) |
+| `native/todo-stt/` | whisper.cpp wrapper |
+| `install_cli.sh` | build + `~/.local/bin/todo` |
 
-## Branches
+## Memory (Arch)
 
-| Branch | Notes |
-|--------|--------|
-| `main` | public default |
-| `arch` | same codebase; Arch-focused docs historically |
-| `windows-11` | Windows-oriented README historically |
-
-Prefer **`main`** for new clones.
+Idle daemon ~60–70 MiB. Speech uses **whisper.cpp** in a short-lived process. GUI is a separate ~lightweight process.
 
 ## Privacy
 
-Do not commit `db.json`. After cloning, your tasks stay local only.
+Do not commit `db.json`. Tasks stay local.

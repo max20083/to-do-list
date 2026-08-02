@@ -197,7 +197,7 @@ def normalize_spoken_when(text: str) -> str:
     """Лёгкая подчистка куска после «на …» перед parse_alert_input."""
     t = (text or "").strip().lower().replace("ё", "е")
     t = t.replace(",", " ")
-    # ASR: падежи дат / месяцев
+    # ASR: падежи дат / месяцев + мусор
     asr_fixes = [
         (r"\bпервую\b", "первое"),
         (r"\bвторую\b", "второе"),
@@ -214,9 +214,22 @@ def normalize_spoken_when(text: str) -> str:
         (r"\bагуста\b", "августа"),
         (r"\bдвацать\b", "двадцать"),
         (r"\bтрицать\b", "тридцать"),
+        (r"\b(вот|ну|там|типа|значит|как[- ]бы)\b", " "),
     ]
     for pat, repl in asr_fixes:
         t = re.sub(pat, repl, t)
+    # «1350» → «13:50»
+    def _compact(m: re.Match[str]) -> str:
+        d = m.group(1)
+        if len(d) == 3:
+            h, mi = int(d[0]), int(d[1:])
+        else:
+            h, mi = int(d[:2]), int(d[2:])
+        if 0 <= h <= 23 and 0 <= mi <= 59:
+            return f"{h}:{mi:02d}"
+        return d
+
+    t = re.sub(r"\b(\d{3,4})\b", _compact, t)
     t = re.sub(r"\s+", " ", t)
     return t.strip()
 

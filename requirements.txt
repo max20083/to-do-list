@@ -1,4 +1,4 @@
-rich>=13.0
+# Runtime Python deps (daemon / voice / alerts). GUI is Rust (native/todo-gui).
 winotify>=1.1.0; platform_system == "Windows"
 sounddevice>=0.4.6
 numpy>=1.24
